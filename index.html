@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>音楽プレーヤー (音量・速度・スライダー付き)</title>
+    <!-- Tailwind CSSを読み込みます -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Interフォントを読み込みます */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* ボタンのクリック時に青い枠線が出ないようにします */
+        button:focus {
+            outline: none;
+            box-shadow: none;
+        }
+        /* スライダーの見た目を調整 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 8px;
+            background: #e5e7eb; /* bg-gray-200 */
+            border-radius: 9999px; /* rounded-lg */
+            outline: none;
+            opacity: 0.9;
+            transition: opacity .2s;
+        }
+        input[type="range"]:hover {
+            opacity: 1;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #3b82f6; /* bg-blue-500 */
+            border-radius: 50%;
+            cursor: pointer;
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            background: #3b82f6; /* bg-blue-500 */
+            border-radius: 50%;
+            cursor: pointer;
+        }
+        input[type="range"]:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        input[type="range"]:disabled::-webkit-slider-thumb {
+            background: #9ca3af; /* bg-gray-400 */
+        }
+         input[type="range"]:disabled::-moz-range-thumb {
+            background: #9ca3af; /* bg-gray-400 */
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+
+    <!-- 幅を max-w-3xl に変更し、2列表示に対応 -->
+    <div class="bg-white w-full max-w-3xl p-6 rounded-lg shadow-lg max-h-[90vh] overflow-y-auto">
+        <h1 class="text-2xl font-bold text-center text-gray-800 mb-6">音楽プレーヤー</h1>
+
+        <!-- エラーメッセージ表示領域 -->
+        <div id="errorMessage" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg relative mb-4" role="alert">
+            <strong class="font-bold">エラー:</strong>
+            <span class="block sm:inline" id="errorText"></span>
+        </div>
+        
+        <!-- gridレイアウトに変更。PC(md)では2列、スマホでは1列 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            
+            <!-- 楽曲スロット 1 -->
+            <div class="bg-gray-50 p-4 rounded-lg shadow-sm">
+                <h2 id="fileName1" class="text-lg font-semibold text-gray-700 truncate" title="ファイル未選択">
+                    スロット 1: ファイル未選択
+                </h2>
+                <p class="text-sm text-gray-500 mb-3">ローカルからファイルを選択してください</p>
+                <input type="file" id="fileInput1" accept="audio/*" class="w-full text-sm text-gray-500
+                    file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold
+                    file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 mb-3 cursor-pointer">
+                <audio id="audio1" preload="auto"></audio>
+                
+                <!-- シークスライダーと時間表示 -->
+                <div class="mt-2 mb-3">
+                    <input type="range" id="seekBar1" value="0" min="0" max="100" step="0.1" 
+                           class="w-full" 
+                           disabled>
+                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                        <span id="currentTime1">00:00</span>
+                        <span id="duration1">00:00</span>
+                    </div>
+                </div>
+
+                <div class="flex space-x-2">
+                    <button id="playButton1" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-4 rounded-lg transition duration-300 shadow-md disabled:bg-gray-400 disabled:cursor-not-allowed flex justify-center items-center" disabled>
+                        <!-- アイコンはJSで挿入されます -->
+                    </button>
+                    <button id="rewindButton1" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 px-4 rounded-lg transition duration-300 shadow-md disabled:bg-gray-400 disabled:cursor-not-allowed flex justify-center items-center" disabled>
+                        <!-- アイコンはJSで挿入されます -->
+                    </button>
+                </div>
+
+                <!-- スピードコントロール -->
+                <div class="mt-4">
+                    <label for="speedControl1" class="text-sm font-medium text-gray-700">再生速度: <span id="speedDisplay1" class="font-bold tabular-nums">x1.0</span></label>
+                    <input type="range" id="speedControl1" value="1" min="0.5" max="2" step="0.1"
+                           class="w-full mt-1" 
+                           disabled>
+                </div>
+
+                <!-- (新規追加) 音量コントロール -->
+                <div class="mt-3">
+                    <label for="volumeControl1" class="text-sm font-medium text-gray-700">音量: <span id="volumeDisplay1" class="font-bold tabular-nums">100%</span></label>
+                    <input type="range" id="volumeControl1" value="1" min="0" max="1" step="0.01"
+                           class="w-full mt-1" 
+                           disabled>
+                </div>
+            </div>
+
+            <!-- 楽曲スロット 2 -->
+            <div class="bg-gray-50 p-4 rounded-lg shadow-sm">
+                <h2 id="fileName2" class="text-lg font-semibold text-gray-700 truncate" title="ファイル未選択">
+                    スロット 2: ファイル未選択
+                </h2>
+                <p class="text-sm text-gray-500 mb-3">ローカルからファイルを選択してください</p>
+                <input type="file" id="fileInput2" accept="audio/*" class="w-full text-sm text-gray-500
+                    file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold
+                    file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 mb-3 cursor-pointer">
+                <audio id="audio2" preload="auto"></audio>
+                
+                <!-- シークスライダーと時間表示 -->
+                <div class="mt-2 mb-3">
+                    <input type="range" id="seekBar2" value="0" min="0" max="100" step="0.1" 
+                           class="w-full" 
+                           disabled>
+                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                        <span id="currentTime2">00:00</span>
+                        <span id="duration2">00:00</span>
+                    </div>
+                </div>
+
+                <div class="flex space-x-2">
+                    <button id="playButton2" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-4 rounded-lg transition duration-300 shadow-md disabled:bg-gray-400 disabled:cursor-not-allowed flex justify-center items-center" disabled>
+                    </button>
+                    <button id="rewindButton2" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 px-4 rounded-lg transition duration-300 shadow-md disabled:bg-gray-400 disabled:cursor-not-allowed flex justify-center items-center" disabled>
+                    </button>
+                </div>
+
+                <!-- スピードコントロール -->
+                <div class="mt-4">
+                    <label for="speedControl2" class="text-sm font-medium text-gray-700">再生速度: <span id="speedDisplay2" class="font-bold tabular-nums">x1.0</span></label>
+                    <input type="range" id="speedControl2" value="1" min="0.5" max="2" step="0.1"
+                           class="w-full mt-1" 
+                           disabled>
+                </div>
+
+                <!-- (新規追加) 音量コントロール -->
+                <div class="mt-3">
+                    <label for="volumeControl2" class="text-sm font-medium text-gray-700">音量: <span id="volumeDisplay2" class="font-bold tabular-nums">100%</span></label>
+                    <input type="range" id="volumeControl2" value="1" min="0" max="1" step="0.01"
+                           class="w-full mt-1" 
+                           disabled>
+                </div>
+            </div>
+
+            <!-- 楽曲スロット 3 -->
+            <div class="bg-gray-50 p-4 rounded-lg shadow-sm">
+                <h2 id="fileName3" class="text-lg font-semibold text-gray-700 truncate" title="ファイル未選択">
+                    スロット 3: ファイル未選択
+                </h2>
+                <p class="text-sm text-gray-500 mb-3">ローカルからファイルを選択してください</p>
+                <input type="file" id="fileInput3" accept="audio/*" class="w-full text-sm text-gray-500
+                    file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold
+                    file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 mb-3 cursor-pointer">
+                <audio id="audio3" preload="auto"></audio>
+
+                <!-- シークスライダーと時間表示 -->
+                <div class="mt-2 mb-3">
+                    <input type="range" id="seekBar3" value="0" min="0" max="100" step="0.1" 
+                           class="w-full" 
+                           disabled>
+                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                        <span id="currentTime3">00:00</span>
+                        <span id="duration3">00:00</span>
+                    </div>
+                </div>
+                
+                <div class="flex space-x-2">
+                    <button id="playButton3" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-4 rounded-lg transition duration-300 shadow-md disabled:bg-gray-400 disabled:cursor-not-allowed flex justify-center items-center" disabled>
+                    </button>
+                    <button id="rewindButton3" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 px-4 rounded-lg transition duration-300 shadow-md disabled:bg-gray-400 disabled:cursor-not-allowed flex justify-center items-center" disabled>
+                    </button>
+                </div>
+
+                <!-- スピードコントロール -->
+                <div class="mt-4">
+                    <label for="speedControl3" class="text-sm font-medium text-gray-700">再生速度: <span id="speedDisplay3" class="font-bold tabular-nums">x1.0</span></label>
+                    <input type="range" id="speedControl3" value="1" min="0.5" max="2" step="0.1"
+                           class="w-full mt-1" 
+                           disabled>
+                </div>
+
+                <!-- (新規追加) 音量コントロール -->
+                <div class="mt-3">
+                    <label for="volumeControl3" class="text-sm font-medium text-gray-700">音量: <span id="volumeDisplay3" class="font-bold tabular-nums">100%</span></label>
+                    <input type="range" id="volumeControl3" value="1" min="0" max="1" step="0.01"
+                           class="w-full mt-1" 
+                           disabled>
+                </div>
+            </div>
+
+            <!-- 楽曲スロット 4 -->
+            <div class="bg-gray-50 p-4 rounded-lg shadow-sm">
+                <h2 id="fileName4" class="text-lg font-semibold text-gray-700 truncate" title="ファイル未選択">
+                    スロット 4: ファイル未選択
+                </h2>
+                <p class="text-sm text-gray-500 mb-3">ローカルからファイルを選択してください</p>
+                <input type="file" id="fileInput4" accept="audio/*" class="w-full text-sm text-gray-500
+                    file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold
+                    file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 mb-3 cursor-pointer">
+                <audio id="audio4" preload="auto"></audio>
+
+                <!-- シークスライダーと時間表示 -->
+                <div class="mt-2 mb-3">
+                    <input type="range" id="seekBar4" value="0" min="0" max="100" step="0.1" 
+                           class="w-full" 
+                           disabled>
+                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                        <span id="currentTime4">00:00</span>
+                        <span id="duration4">00:00</span>
+                    </div>
+                </div>
+                
+                <div class="flex space-x-2">
+                    <button id="playButton4" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-4 rounded-lg transition duration-300 shadow-md disabled:bg-gray-400 disabled:cursor-not-allowed flex justify-center items-center" disabled>
+                    </button>
+                    <button id="rewindButton4" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 px-4 rounded-lg transition duration-300 shadow-md disabled:bg-gray-400 disabled:cursor-not-allowed flex justify-center items-center" disabled>
+                    </button>
+                </div>
+
+                <!-- スピードコントロール -->
+                <div class="mt-4">
+                    <label for="speedControl4" class="text-sm font-medium text-gray-700">再生速度: <span id="speedDisplay4" class="font-bold tabular-nums">x1.0</span></label>
+                    <input type="range" id="speedControl4" value="1" min="0.5" max="2" step="0.1"
+                           class="w-full mt-1" 
+                           disabled>
+                </div>
+
+                <!-- (新規追加) 音量コントロール -->
+                <div class="mt-3">
+                    <label for="volumeControl4" class="text-sm font-medium text-gray-700">音量: <span id="volumeDisplay4" class="font-bold tabular-nums">100%</span></label>
+                    <input type="range" id="volumeControl4" value="1" min="0" max="1" step="0.01"
+                           class="w-full mt-1" 
+                           disabled>
+                </div>
+            </div>
+
+            <!-- 楽曲スロット 5 -->
+            <div class="bg-gray-50 p-4 rounded-lg shadow-sm">
+                <h2 id="fileName5" class="text-lg font-semibold text-gray-700 truncate" title="ファイル未選択">
+                    スロット 5: ファイル未選択
+                </h2>
+                <p class="text-sm text-gray-500 mb-3">ローカルからファイルを選択してください</p>
+                <input type="file" id="fileInput5" accept="audio/*" class="w-full text-sm text-gray-500
+                    file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold
+                    file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 mb-3 cursor-pointer">
+                <audio id="audio5" preload="auto"></audio>
+
+                <!-- シークスライダーと時間表示 -->
+                <div class="mt-2 mb-3">
+                    <input type="range" id="seekBar5" value="0" min="0" max="100" step="0.1" 
+                           class="w-full" 
+                           disabled>
+                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                        <span id="currentTime5">00:00</span>
+                        <span id="duration5">00:00</span>
+                    </div>
+                </div>
+                
+                <div class="flex space-x-2">
+                    <button id="playButton5" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-4 rounded-lg transition duration-300 shadow-md disabled:bg-gray-400 disabled:cursor-not-allowed flex justify-center items-center" disabled>
+                    </button>
+                    <button id="rewindButton5" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 px-4 rounded-lg transition duration-300 shadow-md disabled:bg-gray-400 disabled:cursor-not-allowed flex justify-center items-center" disabled>
+                    </button>
+                </div>
+
+                <!-- スピードコントロール -->
+                <div class="mt-4">
+                    <label for="speedControl5" class="text-sm font-medium text-gray-700">再生速度: <span id="speedDisplay5" class="font-bold tabular-nums">x1.0</span></label>
+                    <input type="range" id="speedControl5" value="1" min="0.5" max="2" step="0.1"
+                           class="w-full mt-1" 
+                           disabled>
+                </div>
+
+                <!-- (新規追加) 音量コントロール -->
+                <div class="mt-3">
+                    <label for="volumeControl5" class="text-sm font-medium text-gray-700">音量: <span id="volumeDisplay5" class="font-bold tabular-nums">100%</span></label>
+                    <input type="range" id="volumeControl5" value="1" min="0" max="1" step="0.01"
+                           class="w-full mt-1" 
+                           disabled>
+                </div>
+            </div>
+
+            <!-- 楽曲スロット 6 -->
+            <div class="bg-gray-50 p-4 rounded-lg shadow-sm">
+                <h2 id="fileName6" class="text-lg font-semibold text-gray-700 truncate" title="ファイル未選択">
+                    スロット 6: ファイル未選択
+                </h2>
+                <p class="text-sm text-gray-500 mb-3">ローカルからファイルを選択してください</p>
+                <input type="file" id="fileInput6" accept="audio/*" class="w-full text-sm text-gray-500
+                    file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold
+                    file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 mb-3 cursor-pointer">
+                <audio id="audio6" preload="auto"></audio>
+
+                <!-- シークスライダーと時間表示 -->
+                <div class="mt-2 mb-3">
+                    <input type="range" id="seekBar6" value="0" min="0" max="100" step="0.1" 
+                           class="w-full" 
+                           disabled>
+                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                        <span id="currentTime6">00:00</span>
+                        <span id="duration6">00:00</span>
+                    </div>
+                </div>
+                
+                <div class="flex space-x-2">
+                    <button id="playButton6" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-4 rounded-lg transition duration-300 shadow-md disabled:bg-gray-400 disabled:cursor-not-allowed flex justify-center items-center" disabled>
+                    </button>
+                    <button id="rewindButton6" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 px-4 rounded-lg transition duration-300 shadow-md disabled:bg-gray-400 disabled:cursor-not-allowed flex justify-center items-center" disabled>
+                    </button>
+                </div>
+
+                <!-- スピードコントロール -->
+                <div class="mt-4">
+                    <label for="speedControl6" class="text-sm font-medium text-gray-700">再生速度: <span id="speedDisplay6" class="font-bold tabular-nums">x1.0</span></label>
+                    <input type="range" id="speedControl6" value="1" min="0.5" max="2" step="0.1"
+                           class="w-full mt-1" 
+                           disabled>
+                </div>
+
+                <!-- (新規追加) 音量コントロール -->
+                <div class="mt-3">
+                    <label for="volumeControl6" class="text-sm font-medium text-gray-700">音量: <span id="volumeDisplay6" class="font-bold tabular-nums">100%</span></label>
+                    <input type="range" id="volumeControl6" value="1" min="0" max="1" step="0.01"
+                           class="w-full mt-1" 
+                           disabled>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // エラー表示要素
+            const errorMessageDiv = document.getElementById('errorMessage');
+            const errorTextSpan = document.getElementById('errorText');
+
+            function showError(message) {
+                console.error(message);
+                errorTextSpan.textContent = message;
+                errorMessageDiv.classList.remove('hidden');
+                setTimeout(() => {
+                    errorMessageDiv.classList.add('hidden');
+                }, 5000);
+            }
+
+            // 時間を MM:SS 形式にフォーマットする関数
+            function formatTime(seconds) {
+                if (isNaN(seconds) || seconds === Infinity) {
+                    return '00:00';
+                }
+                const minutes = Math.floor(seconds / 60);
+                const secs = Math.floor(seconds % 60);
+                return `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+            }
+
+            // SVGアイコン定義
+            const playIcon = `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z" />
+            </svg>`;
+
+            const pauseIcon = `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25v13.5m-7.5-13.5v13.5" />
+            </svg>`;
+
+            const rewindIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6">
+                <path fill-rule="evenodd" d="M9.53 2.47a.75.75 0 0 1 0 1.06L4.81 8.25H15a6.75 6.75 0 0 1 0 13.5h-3a.75.75 0 0 1 0-1.5h3a5.25 5.25 0 1 0 0-10.5H4.81l4.72 4.72a.75.75 0 1 1-1.06 1.06l-6-6a.75.75 0 0 1 0-1.06l6-6a.75.75 0 0 1 1.06 0Z" clip-rule="evenodd" />
+            </svg>`;
+
+
+            const players = [];
+            const totalPlayers = 6; 
+
+            for (let i = 1; i <= totalPlayers; i++) {
+                players.push({
+                    audio: document.getElementById(`audio${i}`),
+                    button: document.getElementById(`playButton${i}`),
+                    input: document.getElementById(`fileInput${i}`),
+                    nameDisplay: document.getElementById(`fileName${i}`),
+                    rewindButton: document.getElementById(`rewindButton${i}`),
+                    seekBar: document.getElementById(`seekBar${i}`),
+                    currentTimeDisplay: document.getElementById(`currentTime${i}`),
+                    durationDisplay: document.getElementById(`duration${i}`),
+                    speedControl: document.getElementById(`speedControl${i}`),
+                    speedDisplay: document.getElementById(`speedDisplay${i}`),
+                    // (変更) 音量コントロールの要素を追加
+                    volumeControl: document.getElementById(`volumeControl${i}`),
+                    volumeDisplay: document.getElementById(`volumeDisplay${i}`),
+                    currentObjectURL: null
+                });
+            }
+
+            players.forEach((player, index) => {
+                // (変更) 新しい要素の存在チェックを追加
+                if (!player.audio || !player.button || !player.input || !player.nameDisplay || !player.rewindButton ||
+                    !player.seekBar || !player.currentTimeDisplay || !player.durationDisplay ||
+                    !player.speedControl || !player.speedDisplay ||
+                    !player.volumeControl || !player.volumeDisplay) { // チェック追加
+                    showError(`Player ${index + 1} の要素が見つかりません。`);
+                    return;
+                }
+
+                // 初期アイコンを設定
+                player.button.innerHTML = playIcon;
+                player.rewindButton.innerHTML = rewindIcon;
+
+                // (変更) 初期音量を設定 (スライダーのデフォルト値に合わせる)
+                player.audio.volume = parseFloat(player.volumeControl.value);
+
+                // ファイルが選択された時の処理
+                player.input.addEventListener('change', (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    
+                    if (player.currentObjectURL) {
+                        URL.revokeObjectURL(player.currentObjectURL);
+                    }
+                    
+                    player.currentObjectURL = URL.createObjectURL(file);
+                    player.audio.src = player.currentObjectURL;
+                    player.audio.load();
+                    
+                    player.nameDisplay.textContent = file.name;
+                    player.nameDisplay.title = file.name;
+                    player.button.disabled = false;
+                    player.rewindButton.disabled = false;
+                    
+                    player.button.innerHTML = playIcon;
+                    player.button.classList.remove('bg-red-500', 'hover:bg-red-600');
+                    player.button.classList.add('bg-blue-500', 'hover:bg-blue-600');
+                    
+                    // スライダーと時間表示をリセット
+                    player.seekBar.disabled = true;
+                    player.seekBar.value = 0;
+                    player.currentTimeDisplay.textContent = '00:00';
+                    player.durationDisplay.textContent = '00:00';
+
+                    // スピードコントロールをリセット
+                    player.speedControl.disabled = true;
+                    player.speedControl.value = 1;
+                    player.speedDisplay.textContent = 'x1.0';
+                    player.audio.playbackRate = 1;
+
+                    // (変更) 音量コントロールをリセット (ただし有効にはする)
+                    player.volumeControl.disabled = true; // メタデータが読み込まれるまで無効
+                    player.volumeControl.value = 1;
+                    player.volumeDisplay.textContent = '100%';
+                    player.audio.volume = 1;
+                });
+
+                // オーディオの読み込みエラー
+                player.audio.addEventListener('error', (e) => {
+                    showError(`「${player.nameDisplay.textContent}」の読み込みに失敗しました。`);
+                    player.button.disabled = true;
+                    player.rewindButton.disabled = true;
+                    player.seekBar.disabled = true;
+                    player.speedControl.disabled = true;
+                    // (変更) 音量スライダーも無効化
+                    player.volumeControl.disabled = true;
+                    
+                    player.button.innerHTML = playIcon;
+                    player.button.classList.remove('bg-red-500', 'hover:bg-red-600');
+                    player.button.classList.add('bg-blue-500', 'hover:bg-blue-600');
+                });
+
+                // メタデータ(曲長など)が読み込まれた時
+                player.audio.addEventListener('loadedmetadata', () => {
+                    player.seekBar.max = player.audio.duration;
+                    player.durationDisplay.textContent = formatTime(player.audio.duration);
+                    player.seekBar.disabled = false; 
+                    player.speedControl.disabled = false;
+                    // (変更) 音量スライダーも有効化
+                    player.volumeControl.disabled = false;
+
+                    // (変更) スライダーの値で音量と速度を再設定
+                    player.audio.playbackRate = parseFloat(player.speedControl.value);
+                    player.audio.volume = parseFloat(player.volumeControl.value);
+                });
+
+                // 再生時間が更新された時 (再生中)
+                player.audio.addEventListener('timeupdate', () => {
+                    player.seekBar.value = player.audio.currentTime;
+                    player.currentTimeDisplay.textContent = formatTime(player.audio.currentTime);
+                });
+
+                // シークスライダーが操作された時 (ドラッグした時)
+                player.seekBar.addEventListener('input', () => {
+                    if (player.audio.src && player.audio.readyState >= 2) { 
+                        player.audio.currentTime = player.seekBar.value;
+                    }
+                });
+
+                // スピードスライダーが操作された時
+                player.speedControl.addEventListener('input', () => {
+                    const speed = parseFloat(player.speedControl.value);
+                    player.speedDisplay.textContent = `x${speed.toFixed(1)}`;
+                    if (player.audio.src) {
+                        player.audio.playbackRate = speed;
+                    }
+                });
+
+                // (新規追加) 音量スライダーが操作された時
+                player.volumeControl.addEventListener('input', () => {
+                    const volume = parseFloat(player.volumeControl.value);
+                    player.volumeDisplay.textContent = `${Math.round(volume * 100)}%`;
+                    if (player.audio.src) {
+                        player.audio.volume = volume;
+                    }
+                });
+
+
+                // 再生ボタンクリック時の動作
+                player.button.addEventListener('click', () => {
+                    if (!player.audio.src || player.audio.readyState === 0) {
+                        showError("再生するファイルがロードされていません。");
+                        return;
+                    }
+
+                    // 他のオーディオをすべて停止する
+                    players.forEach((otherPlayer, otherIndex) => {
+                        if (index !== otherIndex && otherPlayer.audio && !otherPlayer.audio.paused) {
+                            otherPlayer.audio.pause();
+                        }
+                    });
+
+                    // クリックされたプレーヤーの再生/停止をトグル
+                    if (player.audio.paused) {
+                        // (変更) 再生前に再生速度と音量をスライダーの値に設定
+                        player.audio.playbackRate = parseFloat(player.speedControl.value);
+                        player.audio.volume = parseFloat(player.volumeControl.value);
+                        
+                        const playPromise = player.audio.play();
+                        if (playPromise !== undefined) {
+                            playPromise.catch(error => {
+                                let friendlyError = `「${player.nameDisplay.textContent}」の再生に失敗しました。`;
+                                if (error.name === 'NotAllowedError') {
+                                    friendlyError += ' (ブラウザにより再生がブロックされました)';
+                                } else {
+                                    friendlyError += ` (${error.message})`;
+                                }
+                                showError(friendlyError);
+                            });
+                        }
+                    } else {
+                        player.audio.pause();
+                    }
+                });
+
+                // 巻き戻しボタンクリック時の動作
+                player.rewindButton.addEventListener('click', () => {
+                    if (player.audio.src && player.audio.readyState > 0) {
+                        player.audio.currentTime = 0;
+                        player.seekBar.value = 0;
+                        player.currentTimeDisplay.textContent = '00:00';
+                    } else if (player.button.disabled === false) {
+                        showError("ファイルがまだ読み込まれていません。");
+                    }
+                });
+
+                // オーディオが再生終了した時
+                player.audio.addEventListener('ended', () => {
+                    player.audio.currentTime = 0; 
+                    player.seekBar.value = 0;
+                    player.currentTimeDisplay.textContent = '00:00';
+                    
+                    player.button.innerHTML = playIcon;
+                    player.button.classList.remove('bg-red-500', 'hover:bg-red-600');
+                    player.button.classList.add('bg-blue-500', 'hover:bg-blue-600');
+                });
+
+                // オーディオが一時停止した時
+                player.audio.addEventListener('pause', () => {
+                    player.button.innerHTML = playIcon;
+                    player.button.classList.remove('bg-red-500', 'hover:bg-red-600');
+                    player.button.classList.add('bg-blue-500', 'hover:bg-blue-600');
+                });
+
+                // オーディオが再生開始した時
+                player.audio.addEventListener('play', () => {
+                    player.button.innerHTML = pauseIcon;
+                    player.button.classList.remove('bg-blue-500', 'hover:bg-blue-600');
+                    player.button.classList.add('bg-red-500', 'hover:bg-red-600');
+                });
+            });
+        });
+    </script>
+
+</body>
+</html>
